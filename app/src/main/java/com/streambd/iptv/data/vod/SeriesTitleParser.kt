@@ -7,17 +7,18 @@ data class ParsedSeries(
     val title: String,
 )
 
+/** ⚠ নামযুক্ত গ্রুপ (`(?<name>…)` + `groups["name"]`) এখানে চলবে না: Matcher.start(String) API 26+, TX3 (API 25)-এ NoSuchMethodError। নম্বরযুক্ত গ্রুপই রাখো। */
 object SeriesTitleParser {
 
     private val patterns = listOf(
         Regex(
-            """^(?<name>.+?)[\s._-]*[Ss](?<s>\d{1,2})[\s._-]*[Ee](?<e>\d{1,3})\b[\s._:-]*(?<title>.*)$""",
+            """^(.+?)[\s._-]*[Ss](\d{1,2})[\s._-]*[Ee](\d{1,3})\b[\s._:-]*(.*)$""",
         ),
         Regex(
-            """^(?<name>.+?)[\s._-]+(?<s>\d{1,2})[xX](?<e>\d{1,3})\b[\s._:-]*(?<title>.*)$""",
+            """^(.+?)[\s._-]+(\d{1,2})[xX](\d{1,3})\b[\s._:-]*(.*)$""",
         ),
         Regex(
-            """^(?<name>.+?)\s+[Ss]eason\s+(?<s>\d{1,2})\s+[Ee]pisode\s+(?<e>\d{1,3})\b[\s._:-]*(?<title>.*)$""",
+            """^(.+?)\s+[Ss]eason\s+(\d{1,2})\s+[Ee]pisode\s+(\d{1,3})\b[\s._:-]*(.*)$""",
             RegexOption.IGNORE_CASE,
         ),
     )
@@ -26,16 +27,16 @@ object SeriesTitleParser {
         val name = rawName.trim()
         for (pattern in patterns) {
             val match = pattern.find(name) ?: continue
-            val series = match.groups["name"]?.value
+            val series = match.groups[1]?.value
                 ?.trim()
                 ?.trimEnd('-', '.', '_', ' ')
                 ?.trim()
                 .orEmpty()
             if (series.isBlank()) continue
 
-            val season = match.groups["s"]?.value?.toIntOrNull()
-            val episode = match.groups["e"]?.value?.toIntOrNull()
-            val title = match.groups["title"]?.value
+            val season = match.groups[2]?.value?.toIntOrNull()
+            val episode = match.groups[3]?.value?.toIntOrNull()
+            val title = match.groups[4]?.value
                 ?.trim()
                 ?.trimStart('-', '.', ':', ' ')
                 ?.trim()
