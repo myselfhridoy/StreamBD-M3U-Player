@@ -655,7 +655,7 @@ return ExoPlayer.Builder(appContext, renderersFactory)
                 // সরাসরি magnet, অথবা add-on/ওয়েব রিজলভ করে magnet ফেরত দিলে — টরেন্ট ইঞ্জিন দিয়ে লুপব্যাক URL
                 val magnet = if (MagnetUtil.isMagnet(refUrl)) refUrl
                     else first?.url?.takeIf { MagnetUtil.isMagnet(it) }
-                if (magnet != null) torrent.resolve(magnet) else { torrent.stop(); first!! }
+                if (magnet != null) torrent.resolve(magnet) { msg -> _state.update { it.copy(sourceNotice = msg) } } else { torrent.stop(); first!! }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {
