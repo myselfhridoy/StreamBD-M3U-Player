@@ -106,7 +106,7 @@ object M3uParser {
                 else -> {
                     val p = pending
                     pending = null
-                    if (p == null || !line.contains("://")) continue
+                    if (p == null || !(line.contains("://") || line.startsWith("magnet:?", ignoreCase = true))) continue
 
                     val group = p.groupTitle ?: p.extGroup ?: "Ungrouped"
                     val name = p.name.ifBlank { "Channel" }

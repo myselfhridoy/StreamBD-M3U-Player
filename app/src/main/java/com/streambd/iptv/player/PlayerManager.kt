@@ -36,6 +36,8 @@ import java.io.IOException
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import com.streambd.iptv.data.addon.AddonResolver
 import com.streambd.iptv.data.addon.ResolvedStream
+import com.streambd.iptv.torrent.MagnetUtil
+import com.streambd.iptv.torrent.TorrentEngine
 import com.streambd.iptv.data.addon.WebPlayResolver
 import com.streambd.iptv.data.m3u.WebEntry
 import com.streambd.iptv.data.db.ChannelEntity
@@ -82,6 +84,7 @@ class PlayerManager @Inject constructor(
     private val okHttp: OkHttpClient,
     private val addonResolver: AddonResolver,
     private val webPlay: WebPlayResolver,
+    private val torrent: TorrentEngine,
 ) {
     private companion object {
         const val TAG = "PlayerManager"
@@ -511,10 +514,12 @@ return ExoPlayer.Builder(appContext, renderersFactory)
         // Add-on লিংক (addon-resolve://...) হলে আগে resolveStream() চালিয়ে আসল লিংক বের করা হবে
         if (resolved == null) resolveJob?.cancel()
         val (srcUrl, srcHeaders) = splitHeaders(src.url)
-        if (resolved == null && (AddonResolver.isResolvable(srcUrl) || WebEntry.isWeb(srcUrl))) {
+        if (resolved == null && (AddonResolver.isResolvable(srcUrl) || WebEntry.isWeb(srcUrl) || MagnetUtil.isMagnet(srcUrl))) {
             beginResolve(channel, idx, srcUrl, resumeAtMs, subtitles, notice)
             return
         }
+        // সাধারণ লিংক চালানোর আগে আগের টরেন্ট (থাকলে) বন্ধ ও ফাইল মোছা
+        if (resolved == null) torrent.stop()
 
         retryJob?.cancel()
         retriesLeft = MAX_RETRIES
@@ -642,8 +647,15 @@ return ExoPlayer.Builder(appContext, renderersFactory)
 
         resolveJob = scope.launch {
             val r = try {
-                if (WebEntry.isWeb(refUrl)) webPlay.resolve(refUrl, channel.name)
-                else addonResolver.resolve(refUrl, channel.name, channel.tvgId, null)
+                val first = when {
+                    MagnetUtil.isMagnet(refUrl) -> null
+                    WebEntry.isWeb(refUrl) -> webPlay.resolve(refUrl, channel.name)
+                    else -> addonResolver.resolve(refUrl, channel.name, channel.tvgId, null)
+                }
+                // সরাসরি magnet, অথবা add-on/ওয়েব রিজলভ করে magnet ফেরত দিলে — টরেন্ট ইঞ্জিন দিয়ে লুপব্যাক URL
+                val magnet = if (MagnetUtil.isMagnet(refUrl)) refUrl
+                    else first?.url?.takeIf { MagnetUtil.isMagnet(it) }
+                if (magnet != null) torrent.resolve(magnet) else { torrent.stop(); first!! }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {
@@ -973,6 +985,7 @@ return ExoPlayer.Builder(appContext, renderersFactory)
         sourceIdx = 0
         failoverCount = 0
         player.stop()
+        torrent.stop()
         cencContext.set(null)
         player.clearMediaItems()
         _state.update {

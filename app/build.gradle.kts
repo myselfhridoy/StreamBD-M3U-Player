@@ -11,7 +11,7 @@ android {
 
     defaultConfig {
         applicationId = "streambdiptv.player"
-        minSdk = 23
+        minSdk = 24
         targetSdk = 34
         // ভার্সন আসে GitHub Release-এর ট্যাগ থেকে (v1.2.3 -> -PVERSION_NAME=1.2.3); লোকাল/ডিবাগে ডিফল্ট 1.0.0।
         // versionCode = major*10000 + minor*100 + patch  (1.0.1 -> 10001, 1.2.3 -> 10203)। প্রতি রিলিজে বাড়ে।
@@ -105,6 +105,10 @@ dependencies {
 
     // Net
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    // Magnet/torrent প্লে (API 24-সামঞ্জস্য: 2.1.0-39 নয়)
+    implementation("org.libtorrent4j:libtorrent4j:2.1.0-38")
+    implementation("org.libtorrent4j:libtorrent4j-android-arm:2.1.0-38")
+    implementation("org.libtorrent4j:libtorrent4j-android-arm64:2.1.0-38")
 
     // Media3
     implementation("androidx.media3:media3-exoplayer:1.3.1")
