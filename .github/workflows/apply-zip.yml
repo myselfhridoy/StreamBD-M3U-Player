@@ -1,0 +1,62 @@
+# repo-র `patches/` ফোল্ডারে একটা .zip আপলোড করলেই ফাইলগুলো প্রকল্পে বসে যায়।
+#  • zip-এর ভেতরের পাথ হুবহু repo-র পাথ (app/src/..., tools/... ইত্যাদি) হতে হবে
+#  • `apply.py` থাকলে কপির পরে চলে (গ্রেডল প্যাচ ইত্যাদির জন্য); `NOTES.md` ও `.github/` বাদ যায়
+#  • শেষে zip মুছে commit হয় এবং Build workflow চালু হয়
+name: Apply patch zip
+
+on:
+  push:
+    branches: [ main ]
+    paths: [ 'patches/*.zip' ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency: apply-zip
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Apply zips
+        id: apply
+        run: |
+          shopt -s nullglob
+          zips=(patches/*.zip)
+          if [ ${#zips[@]} -eq 0 ]; then echo "no zips"; echo "changed=0" >> "$GITHUB_OUTPUT"; exit 0; fi
+          for z in "${zips[@]}"; do
+            echo "== $z =="
+            tmp=$(mktemp -d)
+            unzip -q "$z" -d "$tmp"
+            # যদি zip-এর সব কিছু একটা ফোল্ডারের ভেতরে থাকে, সেটা খুলে ফেলা
+            if [ "$(ls -A "$tmp" | wc -l)" -eq 1 ] && [ -d "$tmp/$(ls "$tmp")" ] && [ ! -d "$tmp/app" ]; then
+              tmp="$tmp/$(ls "$tmp")"
+            fi
+            [ -f "$tmp/apply.py" ] && cp "$tmp/apply.py" /tmp/apply.py && rm "$tmp/apply.py" || rm -f /tmp/apply.py
+            rm -rf "$tmp/.github" "$tmp/NOTES.md" "$tmp/__MACOSX"
+            # নিরাপত্তা: পাথ repo-র বাইরে যাবে না
+            if find "$tmp" -name '..' | grep -q .; then echo "bad path"; exit 1; fi
+            cp -a "$tmp"/. .
+            [ -f /tmp/apply.py ] && python3 /tmp/apply.py
+            git rm -q "$z"
+          done
+          echo "changed=1" >> "$GITHUB_OUTPUT"
+
+      - name: Commit and push
+        if: steps.apply.outputs.changed == '1'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Apply patch zip(s) from patches/" || exit 0
+          git push
+
+      - name: Trigger build
+        if: steps.apply.outputs.changed == '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run build.yml --ref main
