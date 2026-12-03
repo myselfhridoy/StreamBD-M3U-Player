@@ -384,20 +384,27 @@ fun FullscreenPlayer(
         }
 
         if (nextVisible && !listOpen) {
-            Text(
-                "Next episode" + (nextLabel?.let { " · $it" } ?: "") + " · ${remainingMs / 1000 + 1}s",
-                color = Color.White,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Bold,
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
                     .displayCutoutPadding()
                     .padding(end = 24.dp, bottom = 96.dp)
                     .clip(RoundedCornerShape(8.dp))
-                    .background(Accent.copy(alpha = 0.9f))
+                    .background(Accent.copy(alpha = 0.92f))
                     .clickable { onPlayNext?.invoke() }
-                    .padding(horizontal = 16.dp, vertical = 10.dp),
-            )
+                    .padding(horizontal = 14.dp, vertical = 9.dp),
+            ) {
+                Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    "Next Episode • ${remainingMs / 1000 + 1}s",
+                    color = Color.White,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                )
+            }
         }
 
         val ch = state.current
