@@ -81,6 +81,7 @@ fun TitleScreen(onBack: () -> Unit, vm: TitleViewModel = hiltViewModel()) {
                 onOpenTracks = dialogs::openTracks,
                 onOpenSettings = dialogs::openAspect,
                 onRetry = { vm.player.retry() },
+                onPlayNext = if (vm.hasNext()) ({ vm.playNext() }) else null,
             )
         }
         PlayerDialogs(
@@ -283,3 +284,4 @@ private fun FocusRow(
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) = FocusRowImpl(title, subtitle, imageUrl, modifier, onClick)
+// TITLE_PLAYNEXT_PATCH

@@ -163,6 +163,7 @@ class TitleViewModel @Inject constructor(
     }
 
     fun play(src: TitleSource) {
+        advancing = false
         val d = _ui.value.detail ?: return
         val season = _ui.value.season
         val ep = _ui.value.episode
@@ -187,17 +188,30 @@ class TitleViewModel @Inject constructor(
     }
 
     /** ভিডিও শেষ: সিরিজে পরের এপিসোড (একই add-on থেকে) চালু করে true; নইলে false। */
+    @Volatile private var advancing = false
+
+    /** 'Next Episode' বাটনের জন্য: এই সিজনে পরের এপিসোড আছে এবং এখন পরেরটা খোঁজা চলছে না। */
+    fun hasNext(): Boolean {
+        if (!isTv || advancing) return false
+        val ui = _ui.value
+        val cur = ui.episode ?: return false
+        return ui.episodes.any { it.n > cur.n }
+    }
+
     fun playNext(): Boolean {
         if (!isTv) return false
+        if (advancing) return true
         val ui = _ui.value
         val cur = ui.episode ?: return false
         val next = ui.episodes.firstOrNull { it.n > cur.n } ?: return false
+        advancing = true
         _ui.update { it.copy(episode = next) }
         findSources(ui.season, next, autoPlayFrom = playedAddon)
         return true
     }
 
     fun closePlayer() {
+        advancing = false
         playerManager.stopAndClear()
         _playing.value = null
     }
@@ -207,3 +221,4 @@ class TitleViewModel @Inject constructor(
         super.onCleared()
     }
 }
+// TITLE_PLAYNEXT_PATCH
