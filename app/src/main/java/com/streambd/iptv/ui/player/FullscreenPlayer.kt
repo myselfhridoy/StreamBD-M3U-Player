@@ -386,6 +386,7 @@ fun FullscreenPlayer(
         if (nextVisible && !listOpen) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center,
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
                     .displayCutoutPadding()
@@ -393,6 +394,7 @@ fun FullscreenPlayer(
                     .clip(RoundedCornerShape(8.dp))
                     .background(Accent.copy(alpha = 0.92f))
                     .clickable { onPlayNext?.invoke() }
+                    .widthIn(min = 180.dp)
                     .padding(horizontal = 14.dp, vertical = 9.dp),
             ) {
                 Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
