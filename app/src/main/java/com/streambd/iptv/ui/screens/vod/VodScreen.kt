@@ -123,6 +123,8 @@ fun VodScreen(
             isFavorite = current?.isFavorite == true,
             isLocked = current?.isLocked == true,
             kindLabel = vm.kindLabel,
+            nextLabel = vm.nextEpisodeLabel(),
+            onPlayNext = if (vm.nextEpisodeLabel() != null) ({ vm.playNextEpisode() }) else null,
             groupName = groupName,
             showNumber = false,
             onExit = onBack,
@@ -285,3 +287,4 @@ private fun BackRow(title: String, onClick: () -> Unit) {
         )
     }
 }
+// PLAYNEXT_PATCH

@@ -297,6 +297,18 @@ class VodViewModel @Inject constructor(
         return true
     }
 
+    /** 'Next episode' বাটনের জন্য: পরের এপিসোডের লেবেল (যেমন S05E02); না থাকলে বা লক থাকলে null। */
+    fun nextEpisodeLabel(): String? {
+        if (kind != ChannelKind.SERIES) return null
+        val cur = playerManager.state.value.current ?: return null
+        val eps = episodes.value
+        val i = eps.indexOfFirst { it.id == cur.id }
+        if (i < 0) return null
+        val n = eps.getOrNull(i + 1) ?: return null
+        if (n.isLocked && !lockController.unlocked.value) return null
+        return n.displayName
+    }
+
     fun unlockAndPlay(item: ChannelEntity) {
         lockController.unlock()
         play(item)
@@ -321,3 +333,4 @@ class VodViewModel @Inject constructor(
         viewModelScope.launch { repo.setLocked(item.id, !item.isLocked) }
     }
 }
+// PLAYNEXT_PATCH

@@ -86,12 +86,18 @@ fun FullscreenPlayer(
     onOpenSettings: () -> Unit,
     onStep: ((Int) -> Unit)? = null,
     onRetry: (() -> Unit)? = null,
+    /** সিরিজে পরের এপিসোড থাকলে non-null; শেষ ২৫ সেকেন্ডে 'Next episode' বাটন দেখায়। */
+    onPlayNext: (() -> Unit)? = null,
+    nextLabel: String? = null,
     listOpen: Boolean = false,
     onListOpenChange: (Boolean) -> Unit = {},
     listAutoHideMs: Long = 6_000L,
     listContent: (@Composable BoxScope.() -> Unit)? = null,
 ) {
     val hasList = listContent != null
+    val remainingMs = state.duration - state.position
+    val nextVisible = onPlayNext != null && state.error == null &&
+        state.duration >= 120_000L && remainingMs in 1L..25_000L
     val view = LocalView.current
     val focusManager = LocalFocusManager.current
     val appContext = LocalContext.current.applicationContext
@@ -323,6 +329,7 @@ fun FullscreenPlayer(
                         } else {
                             if (!repeat) {
                                 when {
+                                    nextVisible && !listOpen -> onPlayNext?.invoke()
                                     state.error != null -> (onRetry ?: onTogglePlay)()
                                     hasList -> onListOpenChange(true)
                                     else -> onTogglePlay()
@@ -373,6 +380,23 @@ fun FullscreenPlayer(
                     .clip(RoundedCornerShape(6.dp))
                     .background(Color.Black.copy(alpha = 0.7f))
                     .padding(horizontal = 14.dp, vertical = 8.dp),
+            )
+        }
+
+        if (nextVisible && !listOpen) {
+            Text(
+                "Next episode" + (nextLabel?.let { " · $it" } ?: "") + " · ${remainingMs / 1000 + 1}s",
+                color = Color.White,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .displayCutoutPadding()
+                    .padding(end = 24.dp, bottom = 96.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(Accent.copy(alpha = 0.9f))
+                    .clickable { onPlayNext?.invoke() }
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
             )
         }
 
@@ -883,3 +907,4 @@ private fun channelLabel(n: Int): String = when (n) {
     8 -> "7.1"
     else -> "${n}ch"
 }
+// PLAYNEXT_PATCH
