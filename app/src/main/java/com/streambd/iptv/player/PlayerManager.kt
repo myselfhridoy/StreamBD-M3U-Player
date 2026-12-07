@@ -170,6 +170,11 @@ class PlayerManager @Inject constructor(
         }
 
         override fun onPlaybackStateChanged(playbackState: Int) {
+            if (playbackState == Player.STATE_ENDED && torrent.hasNextFile) {
+                android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+                    if (player.playbackState == Player.STATE_ENDED && torrent.hasNextFile) torrentPlayNext()
+                }, 400L)
+            }
             _state.update {
                 it.copy(
                     isBuffering = playbackState == Player.STATE_BUFFERING || retryJob?.isActive == true,
@@ -519,7 +524,10 @@ return ExoPlayer.Builder(appContext, renderersFactory)
             return
         }
         // সাধারণ লিংক চালানোর আগে আগের টরেন্ট (থাকলে) বন্ধ ও ফাইল মোছা
-        if (resolved == null) torrent.stop()
+        if (resolved == null) {
+            torrent.stop()
+            if (_state.value.torrentHasNext) _state.update { it.copy(torrentHasNext = false) }
+        }
 
         retryJob?.cancel()
         retriesLeft = MAX_RETRIES
@@ -655,16 +663,64 @@ return ExoPlayer.Builder(appContext, renderersFactory)
                 // সরাসরি magnet, অথবা add-on/ওয়েব রিজলভ করে magnet ফেরত দিলে — টরেন্ট ইঞ্জিন দিয়ে লুপব্যাক URL
                 val magnet = if (MagnetUtil.isMagnet(refUrl)) refUrl
                     else first?.url?.takeIf { MagnetUtil.isMagnet(it) }
-                if (magnet != null) torrent.resolve(magnet) { msg -> _state.update { it.copy(sourceNotice = msg) } } else { torrent.stop(); first!! }
+                if (magnet != null) {
+                    torrent.resolve(magnet, { msg -> _state.update { it.copy(sourceNotice = msg) } }, ::askTorrentFile)
+                } else { torrent.stop(); first!! }
             } catch (e: CancellationException) {
                 throw e
+            } catch (e: com.streambd.iptv.torrent.TorrentCancelled) {
+                torrent.stop()
+                _state.update { it.copy(isBuffering = false, sourceNotice = null) }
+                return@launch
             } catch (e: Throwable) {
                 Log.w(TAG, "add-on resolve failed: ${e.message}")
                 if (tryFailover("resolve failed")) return@launch
                 fail("Could not get the stream: ${e.message ?: "add-on error"}")
                 return@launch
             }
-            startSource(channel, idx, resumeAtMs, subtitles, notice, resolved = r)
+            // সিজন-প্যাকে প্রতিটি ফাইলের আলাদা অবস্থান নেই; ম্যাগনেট এন্ট্রির পুরনো অবস্থান থেকে চালাবে না
+            val resume = if (torrent.isMultiFile) C.TIME_UNSET else resumeAtMs
+            startSource(channel, idx, resume, subtitles, notice, resolved = r)
+            _state.update { it.copy(torrentHasNext = torrent.hasNextFile) }
+        }
+    }
+
+    private var torrentChoice: kotlinx.coroutines.CompletableDeferred<Int?>? = null
+
+    /** ইঞ্জিন একাধিক ফাইল পেলে UI-তে তালিকা দেখিয়ে ইউজারের বাছাই (বাতিল হলে null) ফেরত দেয়। */
+    private suspend fun askTorrentFile(list: List<com.streambd.iptv.torrent.TorrentFileInfo>): Int? {
+        val d = kotlinx.coroutines.CompletableDeferred<Int?>()
+        torrentChoice = d
+        _state.update { it.copy(torrentChoices = list, sourceNotice = null) }
+        return try { d.await() } finally {
+            torrentChoice = null
+            _state.update { it.copy(torrentChoices = null) }
+        }
+    }
+
+    /** ডায়ালগ থেকে ফাইল বাছা (key) বা বাতিল (null)। */
+    fun chooseTorrentFile(key: Int?) { torrentChoice?.complete(key) }
+
+    /** একই টরেন্টের পরের ফাইল (এপিসোড) চালায়। */
+    fun torrentPlayNext() {
+        if (!torrent.hasNextFile || resolveJob?.isActive == true) return
+        val ch = _state.value.current ?: return
+        player.pause()
+        _state.update {
+            it.copy(isBuffering = true, error = null, position = 0L, duration = 0L, torrentHasNext = false, sourceNotice = null)
+        }
+        resolveJob = scope.launch {
+            val r = try {
+                torrent.playNextFile { msg -> _state.update { it.copy(sourceNotice = msg) } }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                fail("Could not get the next file: ${e.message ?: "torrent error"}")
+                return@launch
+            }
+            if (r == null) { _state.update { it.copy(isBuffering = false) }; return@launch }
+            startSource(ch, sourceIdx, C.TIME_UNSET, lastSubtitles, null, resolved = r)
+            _state.update { it.copy(torrentHasNext = torrent.hasNextFile) }
         }
     }
 
@@ -986,10 +1042,12 @@ return ExoPlayer.Builder(appContext, renderersFactory)
         failoverCount = 0
         player.stop()
         torrent.stop()
+        torrentChoice?.complete(null)
         cencContext.set(null)
         player.clearMediaItems()
         _state.update {
             it.copy(
+                torrentHasNext = false,
                 current = null,
                 sourceIndex = 0,
                 sourceCount = 1,
@@ -1283,3 +1341,4 @@ return ExoPlayer.Builder(appContext, renderersFactory)
         player.trackSelectionParameters = builder.build()
     }
 }
+// TORRENT_SEASON_PATCH

@@ -37,4 +37,9 @@ data class PlayerUiState(
     val sourceNotice: String? = null,
     /** সমস্যা খুঁজতে: DRM/ডিকোডার/নেটওয়ার্কের শেষ কয়েকটা ঘটনা (সময়সহ)। */
     val diagLog: List<String> = emptyList(),
+    /** সিজন-প্যাক টরেন্টে ফাইল বাছার তালিকা (null = বাছাই চলছে না)। */
+    val torrentChoices: List<com.streambd.iptv.torrent.TorrentFileInfo>? = null,
+    /** চলমান টরেন্টে পরের ফাইল (এপিসোড) আছে। */
+    val torrentHasNext: Boolean = false,
 )
+// TORRENT_SEASON_PATCH

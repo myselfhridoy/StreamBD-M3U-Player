@@ -96,7 +96,10 @@ fun FullscreenPlayer(
 ) {
     val hasList = listContent != null
     val remainingMs = state.duration - state.position
-    val nextVisible = onPlayNext != null && state.error == null &&
+    // স্ক্রিন নিজে পরের এপিসোড না দিলে, সিজন-প্যাক টরেন্টের পরের ফাইল
+    val effectiveNext: (() -> Unit)? = onPlayNext
+        ?: if (state.torrentHasNext) ({ sourceSwitcher.torrentPlayNext() }) else null
+    val nextVisible = effectiveNext != null && state.error == null &&
         state.duration >= 120_000L && remainingMs in 1L..25_000L
     val view = LocalView.current
     val focusManager = LocalFocusManager.current
@@ -329,7 +332,7 @@ fun FullscreenPlayer(
                         } else {
                             if (!repeat) {
                                 when {
-                                    nextVisible && !listOpen -> onPlayNext?.invoke()
+                                    nextVisible && !listOpen -> effectiveNext?.invoke()
                                     state.error != null -> (onRetry ?: onTogglePlay)()
                                     hasList -> onListOpenChange(true)
                                     else -> onTogglePlay()
@@ -393,7 +396,7 @@ fun FullscreenPlayer(
                     .padding(end = 24.dp, bottom = 96.dp)
                     .clip(RoundedCornerShape(8.dp))
                     .background(Accent.copy(alpha = 0.92f))
-                    .clickable { onPlayNext?.invoke() }
+                    .clickable { effectiveNext?.invoke() }
                     .widthIn(min = 180.dp)
                     .padding(horizontal = 14.dp, vertical = 9.dp),
             ) {
@@ -407,6 +410,14 @@ fun FullscreenPlayer(
                     maxLines = 1,
                 )
             }
+        }
+
+        state.torrentChoices?.let { choices ->
+            TorrentFileDialog(
+                choices = choices,
+                onPick = { sourceSwitcher.chooseTorrentFile(it) },
+                onCancel = { sourceSwitcher.chooseTorrentFile(null); onExit() },
+            )
         }
 
         val ch = state.current
@@ -917,3 +928,4 @@ private fun channelLabel(n: Int): String = when (n) {
     else -> "${n}ch"
 }
 // PLAYNEXT_PATCH
+// TORRENT_SEASON_PATCH

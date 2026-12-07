@@ -64,4 +64,50 @@ object MagnetUtil {
         "ts", "m2ts" -> "video/mp2t"
         else -> "application/octet-stream"
     }
+
+    /** টরেন্টের একটি ভিডিও ফাইল: [key] = টরেন্টের ফাইল ইন্ডেক্স। */
+    // (TorrentFileInfo আলাদা ফাইলে)
+
+    /** "Ep2" < "Ep10" — সংখ্যা-সচেতন তুলনা (ছোট/বড় হাতের ফারাক ধরে না)। */
+    fun naturalCompare(a: String, b: String): Int {
+        var i = 0
+        var j = 0
+        while (i < a.length && j < b.length) {
+            val ca = a[i]
+            val cb = b[j]
+            if (ca.isDigit() && cb.isDigit()) {
+                var ei = i
+                while (ei < a.length && a[ei].isDigit()) ei++
+                var ej = j
+                while (ej < b.length && b[ej].isDigit()) ej++
+                val na = a.substring(i, ei).trimStart('0')
+                val nb = b.substring(j, ej).trimStart('0')
+                if (na.length != nb.length) return na.length - nb.length
+                val c = na.compareTo(nb)
+                if (c != 0) return c
+                i = ei; j = ej
+            } else {
+                val c = ca.lowercaseChar().compareTo(cb.lowercaseChar())
+                if (c != 0) return c
+                i++; j++
+            }
+        }
+        return (a.length - i) - (b.length - j)
+    }
+
+    /**
+     * ভিডিও ফাইলগুলোর ইন্ডেক্স, নামের স্বাভাবিক ক্রমে (এপিসোড ক্রম)।
+     * "sample" নামের ছোট (<১৫০ MB) ফাইল বাদ; সব বাদ পড়লে বাদ দেওয়া হয় না।
+     */
+    fun videoCandidates(names: List<String>, sizes: List<Long>): List<Int> {
+        val videos = names.indices.filter { isVideoName(names[it]) }
+        val noSample = videos.filter { !(names[it].lowercase(Locale.ROOT).contains("sample") && sizes[it] < 150L * 1024 * 1024) }
+        return (noSample.ifEmpty { videos }).sortedWith { x, y -> naturalCompare(names[x], names[y]) }
+    }
+
+    fun humanSize(bytes: Long): String = when {
+        bytes >= 1L shl 30 -> "%.1f GB".format(Locale.ROOT, bytes / (1L shl 30).toDouble())
+        bytes >= 1L shl 20 -> "%.0f MB".format(Locale.ROOT, bytes / (1L shl 20).toDouble())
+        else -> "%d KB".format(Locale.ROOT, bytes / 1024)
+    }
 }
