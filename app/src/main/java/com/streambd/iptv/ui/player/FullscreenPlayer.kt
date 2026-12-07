@@ -95,18 +95,18 @@ fun FullscreenPlayer(
     listContent: (@Composable BoxScope.() -> Unit)? = null,
 ) {
     val hasList = listContent != null
-    val remainingMs = state.duration - state.position
-    // স্ক্রিন নিজে পরের এপিসোড না দিলে, সিজন-প্যাক টরেন্টের পরের ফাইল
-    val effectiveNext: (() -> Unit)? = onPlayNext
-        ?: if (state.torrentHasNext) ({ sourceSwitcher.torrentPlayNext() }) else null
-    val nextVisible = effectiveNext != null && state.error == null &&
-        state.duration >= 120_000L && remainingMs in 1L..25_000L
     val view = LocalView.current
     val focusManager = LocalFocusManager.current
     val appContext = LocalContext.current.applicationContext
     val sourceSwitcher = remember(appContext) {
         EntryPointAccessors.fromApplication(appContext, PlayerManagerEntryPoint::class.java).playerManager()
     }
+    val remainingMs = state.duration - state.position
+    // স্ক্রিন নিজে পরের এপিসোড না দিলে, সিজন-প্যাক টরেন্টের পরের ফাইল
+    val effectiveNext: (() -> Unit)? = onPlayNext
+        ?: if (state.torrentHasNext) ({ sourceSwitcher.torrentPlayNext() }) else null
+    val nextVisible = effectiveNext != null && state.error == null &&
+        state.duration >= 120_000L && remainingMs in 1L..25_000L
 
     DisposableEffect(view) {
         view.keepScreenOn = true
